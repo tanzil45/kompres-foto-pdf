@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Compressor Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        .drag-over { border-color: #4f46e5 !important; background-color: #f5f3ff !important; }
+        input[type=range]::-webkit-slider-thumb { 
+            -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%;
+            background: #4f46e5; cursor: pointer; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-900 flex flex-col">
+
+    <div class="max-w-4xl mx-auto py-10 px-4 flex-grow">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-indigo-600 mb-2">Smart Compressor</h1>
+            <p class="text-slate-500">Kompres Gambar & PDF secara instan di browser.</p>
+        </header>
+
+        <main class="bg-white rounded-2xl shadow-xl overflow-hidden">
+            <div id="dropzone" class="border-2 border-dashed border-slate-300 m-6 rounded-xl p-10 text-center cursor-pointer hover:border-indigo-400 transition-all">
+                <input type="file" id="fileInput" class="hidden" accept="image/*,.pdf">
+                <div id="uploadPrompt">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto text-indigo-500 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <p class="text-lg font-medium">Klik atau seret file ke sini</p>
+                    <p class="text-xs text-slate-400 mt-1">Mendukung JPG, PNG, PDF</p>
+                </div>
+            </div>
+
+            <div id="editor" class="hidden p-6 border-t border-slate-100">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    
+                    <div class="space-y-4">
+                        <h3 class="font-bold text-slate-700 flex justify-between items-center">
+                            <span>Pratinjau File</span>
+                            <span id="newSizeBadge" class="bg-indigo-600 text-white text-xs px-2 py-1 rounded font-mono">0 KB</span>
+                        </h3>
+                        <div class="bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center min-h-[300px] border border-slate-200">
+                            <img id="previewImage" class="hidden max-w-full max-h-[400px] object-contain shadow-sm" src="">
+                            <div id="pdfIcon" class="hidden text-center p-10">
+                                <svg class="w-20 h-20 text-red-500 mx-auto" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4a2 2 0 012-2h4.586A1 1 0 0111 2.293l4.707 4.707a1 1 0 01.293.707V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z"></path></svg>
+                                <p class="mt-4 font-black text-slate-600 tracking-tighter uppercase">Dokumen PDF</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col justify-center space-y-6">
+                        <div id="qualityControlContainer" class="bg-indigo-50 p-5 rounded-xl border border-indigo-100">
+                            <div id="imageControls">
+                                <label class="block text-sm font-bold text-indigo-900 mb-2">
+                                    Kualitas Kompresi: <span id="qualityValue" class="text-indigo-600">80%</span>
+                                </label>
+                                <input type="range" id="qualitySlider" min="0.1" max="1.0" step="0.1" value="0.8" class="w-full h-2 bg-indigo-200 rounded-lg appearance-none cursor-pointer">
+                            </div>
+                            <div id="pdfInfo" class="hidden">
+                                <p class="text-sm font-bold text-indigo-900 mb-1">Mode: Optimasi PDF</p>
+                                <p class="text-[11px] text-indigo-600 leading-relaxed">Sistem mengoptimalkan struktur file secara otomatis tanpa merusak kualitas teks.</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 px-2 font-mono text-sm">
+                            <div class="flex justify-between border-b border-slate-100 pb-2">
+                                <span class="text-slate-500">UKURAN AWAL:</span>
+                                <span id="originalSize" class="font-bold text-slate-700">0 KB</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500 font-medium">HASIL AKHIR:</span>
+                                <span id="compressedSize" class="font-black text-green-600">Menunggu...</span>
+                            </div>
+                        </div>
+
+                        <button id="processBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 px-6 rounded-xl transition-all shadow-lg active:scale-95">
+                            Mulai Kompres & Download
+                        </button>
+                        
+                        <button id="resetBtn" class="text-xs text-slate-400 hover:text-red-500 font-bold uppercase tracking-widest text-center">Ganti File</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <footer class="py-6 text-center text-slate-400 text-sm">
+       <p>&copy; 2026 Tanzil. All Rights Reserved.</p>
+    </footer>
+
+    <canvas id="canvas" class="hidden"></canvas>
+
+    <script>
+        const { PDFDocument } = PDFLib;
+        let currentFile, fileType, sourceImg = new Image(), pdfArrayBuffer;
+
+        const fileInput = document.getElementById('fileInput');
+        const qualitySlider = document.getElementById('qualitySlider');
+        const processBtn = document.getElementById('processBtn');
+        const compressedSizeDisplay = document.getElementById('compressedSize');
+
+        document.getElementById('dropzone').onclick = () => fileInput.click();
+        fileInput.onchange = (e) => handleFile(e.target.files[0]);
+
+        function handleFile(file) {
+            if (!file) return;
+            currentFile = file;
+            fileType = file.type.includes('pdf') ? 'pdf' : 'image';
+            document.getElementById('originalSize').innerText = formatBytes(file.size);
+            
+            if (fileType === 'image') {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    sourceImg.src = e.target.result;
+                    sourceImg.onload = () => {
+                        setupUI('image');
+                        runImageCompression();
+                    };
+                };
+                reader.readAsDataURL(file);
+            } else {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    pdfArrayBuffer = e.target.result;
+                    setupUI('pdf');
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        }
+
+        function setupUI(type) {
+            document.getElementById('dropzone').classList.add('hidden');
+            document.getElementById('editor').classList.remove('hidden');
+            
+            if(type === 'image') {
+                document.getElementById('previewImage').classList.remove('hidden');
+                document.getElementById('pdfIcon').classList.add('hidden');
+                document.getElementById('imageControls').classList.remove('hidden');
+                document.getElementById('pdfInfo').classList.add('hidden');
+            } else {
+                document.getElementById('previewImage').classList.add('hidden');
+                document.getElementById('pdfIcon').classList.remove('hidden');
+                document.getElementById('imageControls').classList.add('hidden');
+                document.getElementById('pdfInfo').classList.remove('hidden');
+                compressedSizeDisplay.innerText = "Klik Tombol Proses";
+            }
+        }
+
+        qualitySlider.oninput = (e) => {
+            document.getElementById('qualityValue').innerText = Math.round(e.target.value * 100) + '%';
+            if(fileType === 'image') runImageCompression();
+        };
+
+        function runImageCompression() {
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = sourceImg.width;
+            canvas.height = sourceImg.height;
+            ctx.drawImage(sourceImg, 0, 0);
+            const dataUrl = canvas.toDataURL('image/jpeg', parseFloat(qualitySlider.value));
+            document.getElementById('previewImage').src = dataUrl;
+            updateResultSize(Math.round((dataUrl.length - 22) * 3 / 4));
+        }
+
+        async function processAndDownload() {
+            if (fileType === 'image') {
+                const link = document.createElement('a');
+                link.href = document.getElementById('previewImage').src;
+                link.download = 'compressed-image.jpg';
+                link.click();
+            } else {
+                processBtn.innerText = "⏳ Sedang Memproses...";
+                processBtn.disabled = true;
+                
+                try {
+                    const pdfDoc = await PDFDocument.load(pdfArrayBuffer);
+                    const compressedPdf = await PDFDocument.create();
+                    const pages = await compressedPdf.copyPages(pdfDoc, pdfDoc.getPageIndices());
+                    pages.forEach(p => compressedPdf.addPage(p));
+                    
+                    const bytes = await compressedPdf.save();
+                    const blob = new Blob([bytes], {type: 'application/pdf'});
+                    const url = URL.createObjectURL(blob);
+                    
+                    updateResultSize(bytes.length);
+                    
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'optimized-document.pdf';
+                    link.click();
+                    
+                    processBtn.innerText = "✅ Selesai!";
+                    setTimeout(() => {
+                        processBtn.innerText = "Mulai Kompres & Download";
+                        processBtn.disabled = false;
+                    }, 2000);
+                } catch (e) {
+                    alert("Gagal memproses PDF.");
+                    processBtn.innerText = "Gagal (Coba Lagi)";
+                    processBtn.disabled = false;
+                }
+            }
+        }
+
+        function updateResultSize(size) {
+            const text = formatBytes(size);
+            compressedSizeDisplay.innerText = text;
+            document.getElementById('newSizeBadge').innerText = text;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        processBtn.onclick = processAndDownload;
+        document.getElementById('resetBtn').onclick = () => location.reload();
+    </script>
+</body>
+</html>
